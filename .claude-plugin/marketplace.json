@@ -22,6 +22,15 @@
       "name": "json-to-toon",
       "source": "./plugins/json-to-toon",
       "version": "1.0.0"
+    },
+    {
+      "author": {
+        "name": "Ira Abramov"
+      },
+      "description": "Consolidate scattered per-directory .claude/settings.local.json files into a repo's root settings.json and unify the redundant nested .claude directories with symlinks.",
+      "name": "settings-curator",
+      "source": "./plugins/settings-curator",
+      "version": "1.0.0"
     }
   ]
 }

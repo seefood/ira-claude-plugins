@@ -1,0 +1,8 @@
+{
+  "author": {
+    "name": "Ira Abramov"
+  },
+  "description": "Consolidate scattered per-directory .claude/settings.local.json files into a repo's root settings.json and unify the redundant nested .claude directories with symlinks.",
+  "name": "settings-curator",
+  "version": "1.0.0"
+}
