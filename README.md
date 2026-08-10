@@ -10,6 +10,7 @@ installable plugin marketplace.
 /plugin install test-before-install@ira-claude-plugins
 /plugin install json-to-toon@ira-claude-plugins
 /plugin install debugging-with-the-scientific-method@ira-claude-plugins
+/plugin install settings-curator@ira-claude-plugins
 ```
 
 ## Plugins
@@ -48,6 +49,16 @@ Savings scale with how tabular the data is: uniform arrays of objects
 collapse into `key[N]{fields}:` header + rows, while prose-heavy fields
 (e.g. long `content` strings) don't compress much beyond removing JSON
 punctuation.
+
+### settings-curator
+
+Consolidate scattered per-directory `.claude/settings.local.json` files
+(created when Claude Code sessions were started from subdirectories instead
+of the repo root) into the root `.claude/settings.json` as durable, curated
+permission rules, then replace the redundant nested `.claude` directories
+with symlinks to the root one so future sessions share one config.
+
+See [`plugins/settings-curator/skills/settings-curator/SKILL.md`](plugins/settings-curator/skills/settings-curator/SKILL.md).
 
 ### debugging-with-the-scientific-method
 
