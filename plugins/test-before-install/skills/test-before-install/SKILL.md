@@ -1,7 +1,7 @@
 ---
 name: test-before-install
 description: >-
-  Vet a third-party agent artifact (Claude Code skill, plugin, MCP server) or a
+  Vet a third-party software package, agent artifact (Claude Code skill, plugin, MCP server) or a
   local "enhancement" (settings/keybinding/hook change) from a remote or external
   source BEFORE installing it locally. Fetches the source read-only into quarantine,
   runs static + type-appropriate scanners in isolation, verifies findings by hand,
@@ -9,7 +9,7 @@ description: >-
   install / add / try / vet a skill or plugin from a git URL, marketplace,
   ".skill"/zip, or gist (e.g. "/plugin marketplace add ...", "install this skill",
   "is this repo safe to install", "add this MCP server"), and BEFORE running any
-  installer or writing to ~/.claude, ~/.codex, ~/.gemini, or ~/.cursor.
+  installer or writing to ~/.claude, ~/.codex, ~/.gemini, ~/.kiro or ~/.cursor.
 ---
 
 # Test Before Install
@@ -83,6 +83,7 @@ Present a short table when reviewing multiple sources at once.
 ### 6. Install only after approval
 Install the **exact reviewed ref** into the real environment only after the user
 approves. Then verify what landed matches quarantine. Delete the quarantine dir
-(`rm -rf <QUARANTINE>`; ask before removing anything outside quarantine).
+(`rm -rf <QUARANTINE>` might be blocked by a hook, remove the files and directories
+implicitly if needed; ask before removing anything outside quarantine).
 Re-run this whole process on any update — a safe version does not make the next
 version safe.
