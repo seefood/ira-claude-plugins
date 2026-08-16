@@ -1,6 +1,6 @@
 ---
 name: json-to-toon
-description: "Convert JSON command output to compact TOON notation before reading it into the conversation, to cut ingestion tokens for large/tabular JSON. Use whenever about to run a command whose output will be read purely for analysis/summarization and is known or observed to emit JSON - e.g. aws cli, kubectl -o json, terraform show -json, gh api, docker inspect, npm ls --json, snyk-agent-scan --json, mnemon. Do NOT use when the raw JSON bytes are the deliverable: editing a JSON file, piping into another JSON-consuming tool (jq, etc.), saving output for a human or other program, or debugging exact API/parser behavior where byte-for-byte fidelity matters."
+description: "Automatically convert JSON command output to compact TOON notation to save ingestion tokens. Activate BEFORE reading any JSON output from commands (aws, kubectl, terraform, gh, docker, npm, etc.) or when stdout starts with { or [ and parses as valid JSON. Skip ONLY when the raw JSON itself is the deliverable (editing, piping to jq, saving to file, committing)."
 ---
 
 # JSON to TOON
@@ -22,9 +22,20 @@ Do **not** convert when:
 - exact byte fidelity is the point (debugging a parser, diffing a raw API
   response)
 
-If unsure, run the command normally first with a small/limited result set;
-only wrap with the converter once it's clear the output is for reading, not
-handling.
+## Auto-detection heuristic
+
+Rather than relying solely on the known-emitters registry, detect JSON
+output heuristically:
+
+1. If a command's stdout starts with `{` or `[` and parses as valid JSON,
+   it is a candidate for conversion.
+2. Apply the "convert vs. not" rules above — if the output is for reading/
+   analysis, pipe through the converter.
+3. If the command is not in `references/known-emitters.md`, add it after
+   confirming it reliably emits JSON.
+
+This eliminates manual rediscovery: any new JSON-emitting command is caught
+on first encounter.
 
 ## Usage
 
@@ -36,9 +47,32 @@ terraform show -json tfplan | scripts/json2toon.py
 scripts/json2toon.py already-saved-output.json
 ```
 
-It reads JSON from stdin (or the file argument) and writes TOON to stdout.
-No install step: the script is self-contained (stdlib only) and runs via
-`uv run --script`, `python3`, or directly if executable.
+### Options
+
+```bash
+# Truncate long string values (useful for description/body/content fields)
+some-command --json | scripts/json2toon.py --truncate-strings 200
+```
+
+### Error handling
+
+If the input is not valid JSON, the converter passes it through unchanged
+to stdout. This prevents pipeline breakage when a command emits an error
+message instead of JSON.
+
+## Encoding features
+
+The converter applies these token-saving encodings:
+
+| Feature | Example |
+|---|---|
+| Uniform arrays of objects | `key[N]{fields}:` header + comma-joined rows |
+| Nested uniform arrays | Objects with scalar + nested fields: scalar header + nested below |
+| Timestamp compression | `created@2024-03-15T*` strips common date prefix from rows |
+| Empty objects | `ø` instead of `{}` |
+| String truncation | `--truncate-strings N` adds `…[truncated]` marker |
+| Scalar arrays | `key[N]: val1,val2,val3` inline |
+| Pass-through on error | Non-JSON input passes through unchanged |
 
 ## Known JSON emitters
 
@@ -54,8 +88,6 @@ current for future sessions instead of rediscovering it each time.
 ## Implementation note
 
 `scripts/json2toon.py` is a from-scratch, stdlib-only implementation of the
-TOON encoding idea (uniform arrays of objects → `key[N]{field,...}:` header
-+ comma-joined rows; scalars → `key: value`; everything else nests with
-indentation). It has not been verified against the upstream toon-format
+TOON encoding idea. It has not been verified against the upstream toon-format
 spec for byte-for-byte compatibility — the goal here is token reduction for
 Claude's own reading, not interop with other TOON consumers.
