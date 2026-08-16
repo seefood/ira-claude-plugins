@@ -445,9 +445,11 @@ output_next_steps() {
 	echo "2. Run type-appropriate scanners (see references/scanning-tools.md)."
 	if $CURL_MODE; then
 		echo "3. READ THE ENTIRE INSTALL SCRIPT — it was fetched, NOT executed."
-		echo "   Quarantine dir: $Q   (delete with: rm -rf \"$Q\")"
+		echo "   Quarantine dir: $Q"
+		echo "   Clean up with: chmod -R u+w \"$Q\" && rm -rf \"$Q\""
 	else
-		echo "3. Quarantine dir: $Q   (delete with: rm -rf \"$Q\")"
+		echo "3. Quarantine dir: $Q"
+		echo "   Clean up with: chmod -R u+w \"$Q\" && rm -rf \"$Q\""
 	fi
 }
 
