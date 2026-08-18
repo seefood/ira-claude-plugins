@@ -49,22 +49,30 @@ CORRELATION_AXES = {
 
 def load_issues(path):
     data = json.loads(pathlib.Path(path).read_text())
+    # A --recursive scan wraps one report per skill; flatten, tagging each
+    # finding with the skill it came from so paths stay resolvable.
+    reports = data.get("skills") if data.get("multi_skill") else [data]
     out = []
-    for i in data.get("issues", []):
-        loc = i.get("location") or {}
-        out.append(
-            {
-                "id": i.get("id"),
-                "category": i.get("category") or "?",
-                "pattern": i.get("pattern") or "?",
-                "severity": i.get("severity") or "?",
-                "confidence": i.get("confidence"),
-                "file": loc.get("file") or "?",
-                "line": loc.get("start_line"),
-                "match": i.get("finding") or "",
-                "snippet": (i.get("code_snippet") or "").split("\n")[0],
-            }
-        )
+    for rep in reports or []:
+        skill = (rep.get("skill") or {})
+        base = skill.get("source") or skill.get("path") or ""
+        for i in rep.get("issues", []):
+            loc = i.get("location") or {}
+            out.append(
+                {
+                    "skill": skill.get("name") or "?",
+                    "base": base,
+                    "id": i.get("id"),
+                    "category": i.get("category") or "?",
+                    "pattern": i.get("pattern") or "?",
+                    "severity": i.get("severity") or "?",
+                    "confidence": i.get("confidence"),
+                    "file": loc.get("file") or "?",
+                    "line": loc.get("start_line"),
+                    "match": i.get("finding") or "",
+                    "snippet": (i.get("code_snippet") or "").split("\n")[0],
+                }
+            )
     return data, out
 
 
@@ -109,7 +117,8 @@ def triage(issues, root):
     for f in issues:
         # Judge the line the finding is actually on. The scanner's snippet may
         # start above it, which silently mis-scores otherwise identical lines.
-        f["snippet"] = source_line(root, f["file"], f["line"]) or f["snippet"]
+        froot = f.get("base") or root
+        f["snippet"] = source_line(froot, f["file"], f["line"]) or f["snippet"]
         if f["snippet"] and MATCHER_LINE.search(f["snippet"]):
             f["reason"] = "matched text is a literal handed to a matcher or printed, not executed"
             suppressed.append(f)
@@ -122,7 +131,7 @@ def triage(issues, root):
             f["reason"] = "scanner reported no matched text -- nothing to classify"
             no_evidence.append(f)
             continue
-        f["context"], f["heading"], f["in_fence"] = context(root, f["file"], f["line"])
+        f["context"], f["heading"], f["in_fence"] = context(f.get("base") or root, f["file"], f["line"])
         kept.append(f)
     return kept, suppressed, no_evidence
 
@@ -166,12 +175,12 @@ def main():
     if suppressed:
         print(f"\n--- suppressed ({len(suppressed)}) : pattern literals, not behaviour ---")
         for f in suppressed:
-            print(f"  {f['file']}:{f['line']}  [{f['severity']}] {f['category']} / {f['pattern']}")
+            print(f"  {f.get('skill','?')} :: {f['file']}:{f['line']}  [{f['severity']}] {f['category']} / {f['pattern']}")
 
     if no_evidence:
         print(f"\n--- no evidence ({len(no_evidence)}) : scanner gave no matched text ---")
         for f in no_evidence:
-            print(f"  {f['file']}:{f['line']}  [{f['severity']}] {f['category']}")
+            print(f"  {f.get('skill','?')} :: {f['file']}:{f['line']}  [{f['severity']}] {f['category']}")
 
     if correlated:
         print("\n--- CORRELATED: multiple independent axes in one file ---")
@@ -183,7 +192,7 @@ def main():
         for f in kept:
             where = "code-fence example" if f["in_fence"] else "prose"
             tag = f" [{where} under heading: {f['heading']}]" if f["file"].endswith(".md") else ""
-            print(f"\n{f['file']}:{f['line']}  [{f['severity']}] {f['category']} / {f['pattern']}{tag}")
+            print(f"\n{f.get('skill','?')} :: {f['file']}:{f['line']}  [{f['severity']}] {f['category']} / {f['pattern']}{tag}")
             print(f"  matched: {f['match']!r}")
             for n, text in f["context"]:
                 mark = ">>" if n == f["line"] else "  "
