@@ -24,10 +24,10 @@ for op in ti.get('operations', []):
 # Check against blocked file basenames
 BASENAME=$(basename "$FILE_PATH" 2>/dev/null)
 case "$BASENAME" in
-	.env | .env.build | .env.run | .env.run.local)
-		echo "BLOCKED: reading $BASENAME is denied — it contains secrets. Reference env var names from .env.example or docs/DATABASE.md instead." >&2
-		exit 2
-		;;
+.env | .env.build | .env.run | .env.run.local)
+	echo "BLOCKED: reading $BASENAME is denied — it contains secrets. Reference env var names from .env.example or docs/DATABASE.md instead." >&2
+	exit 2
+	;;
 esac
 
 exit 0

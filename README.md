@@ -13,6 +13,66 @@ installable plugin marketplace.
 /plugin install settings-curator@ira-claude-plugins
 ```
 
+## Install with homeshick
+
+This repository is also a [homeshick](https://github.com/andsens/homeshick)
+castle. With homeshick installed, clone and link it like this:
+
+```
+homeshick clone git@github.com:seefood/ira-claude-plugins.git
+homeshick link ira-claude-plugins
+```
+
+Linking the castle installs the global skills and Kiro permission hook from
+`home/`:
+
+- `~/.cursor/skills/` — Cursor copies of the skills
+- `~/.kiro/skills/` — Kiro copies of the skills
+- `~/.kiro/hooks/permission-gate.json` and
+  `~/.kiro/hooks/permission-gate.py` — a Kiro `PreToolUse` hook that applies
+  Claude-style allow/deny rules from the current project's
+  `.claude/settings.json`
+
+The hook falls through to Kiro's built-in permission system when no matching
+Claude rule exists. Linking the castle manages all files under `home/`, not
+just these paths; use `homeshick unlink ira-claude-plugins` to remove its
+links without deleting the castle checkout.
+
+## Kiro Power
+
+This repository is also a [Kiro Power](https://kiro.dev/docs/powers/installation.md)
+using the vendor-neutral [Agent Plugins](https://agent-plugins.org/) format.
+The root `plugin.json` identifies the Power, and the root `skills/` directory
+exposes the existing skills under `plugins/` without duplicating their files:
+
+```
+plugin.json
+skills/<name> -> ../plugins/<name>/skills/<name>
+```
+
+Each symlink points to the complete skill directory, including its
+`SKILL.md`, `references/`, and `scripts/` files. The Agent Plugins manifest has
+no path-remapping field, so these root-level links provide the conventional
+Kiro `skills/<name>/` layout while keeping the Claude plugin sources canonical.
+
+### Install as a Kiro Power
+
+In Kiro, open the Powers panel, choose **Add Custom Power** → **Import power
+from GitHub**, enter:
+
+```
+https://github.com/seefood/ira-claude-plugins
+```
+
+and install it. Kiro can update a GitHub-installed Power from its source; see
+[Install Powers](https://kiro.dev/docs/powers/installation.md) and [Create
+Powers](https://kiro.dev/docs/powers/create.md).
+
+The Kiro Power packages the four skills. The Claude-compatible permission gate
+and other global files under `home/.kiro/` remain managed by the homeshick
+installation above, because Kiro Powers do not currently document packaging
+arbitrary global hooks or configuration.
+
 ## Plugins
 
 ### test-before-install
@@ -72,13 +132,38 @@ Method and example adapted from Noam Elfanbaum's [debugging-with-the-scientific-
 
 ## Repository layout
 
-Follows the [Claude Code plugin marketplace schema](https://code.claude.com/docs/en/plugin-marketplaces):
+The repository combines three packaging formats:
+
+Claude Code marketplace:
 
 ```
-.claude-plugin/marketplace.json    - marketplace manifest
-plugins/<name>/.claude-plugin/plugin.json  - per-plugin manifest
-plugins/<name>/skills/<name>/SKILL.md      - the skill itself
+.claude-plugin/marketplace.json                 - marketplace manifest
+plugins/<name>/.claude-plugin/plugin.json       - per-plugin manifest
+plugins/<name>/skills/<name>/SKILL.md           - canonical skill files
 ```
+
+Kiro Agent Plugin / Power:
+
+```
+plugin.json                                     - Agent Plugins manifest
+skills/<name> -> ../plugins/<name>/skills/<name> - skill directory links
+```
+
+The root `skills/` links expose the complete skill directories, including
+`SKILL.md`, `references/`, and `scripts/`, without duplicating the canonical
+files under `plugins/`.
+
+Homeshick castle:
+
+```
+home/.cursor/                                   - Cursor global files
+home/.kiro/                                     - Kiro global skills, hooks, and settings
+```
+
+See the [Claude Code plugin marketplace schema](https://code.claude.com/docs/en/plugin-marketplaces),
+the [Agent Plugins specification](https://agent-plugins.org/), and the
+[homeshick documentation](https://github.com/andsens/homeshick) for the
+corresponding packaging formats.
 
 ## License
 

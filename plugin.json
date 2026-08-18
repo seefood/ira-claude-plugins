@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "Ira Abramov"
+  },
+  "description": "Personal reusable agent skills for safe installation, compact command output, settings curation, and scientific debugging.",
+  "keywords": [
+    "agent skills",
+    "debugging",
+    "installation safety",
+    "JSON",
+    "permissions",
+    "settings"
+  ],
+  "license": "MIT",
+  "name": "ira-claude-plugins",
+  "repository": "https://github.com/seefood/ira-claude-plugins",
+  "version": "1.0.0"
+}
