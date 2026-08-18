@@ -3,7 +3,9 @@
 Personal [Claude Code](https://code.claude.com) skills, published as an
 installable plugin marketplace.
 
-## Install
+Description follows below after the installation instructions.
+
+## Install in ClaudeCode
 
 ```
 /plugin marketplace add seefood/ira-claude-plugins
@@ -13,7 +15,7 @@ installable plugin marketplace.
 /plugin install settings-curator@ira-claude-plugins
 ```
 
-## Install with homeshick
+## Install with homeshick in Kiro and Cursor
 
 This repository is also a [homeshick](https://github.com/andsens/homeshick)
 castle. With homeshick installed, clone and link it like this:
@@ -38,7 +40,7 @@ Claude rule exists. Linking the castle manages all files under `home/`, not
 just these paths; use `homeshick unlink ira-claude-plugins` to remove its
 links without deleting the castle checkout.
 
-## Kiro Power
+## Install as a Kiro Power
 
 This repository is also a [Kiro Power](https://kiro.dev/docs/powers/installation.md)
 using the vendor-neutral [Agent Plugins](https://agent-plugins.org/) format.
