@@ -1,0 +1,13 @@
+{
+  "hooks": [
+    {
+      "action": {
+        "command": "python3 .kiro/hooks/permission-gate.py",
+        "type": "command"
+      },
+      "name": "Claude Code permission gate",
+      "trigger": "PreToolUse"
+    }
+  ],
+  "version": "v1"
+}
