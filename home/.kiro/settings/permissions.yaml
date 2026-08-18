@@ -1,0 +1,5 @@
+rules:
+  - capability: web_search
+    effect: allow
+    match:
+      - "*"

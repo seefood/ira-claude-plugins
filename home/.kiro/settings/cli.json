@@ -1,0 +1,5 @@
+{
+  "app.launchOnStartup": false,
+  "codeWhisperer.shareCodeWhispererContentWithAWS": false,
+  "telemetry.enabled": false
+}
