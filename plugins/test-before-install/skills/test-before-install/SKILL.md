@@ -101,10 +101,23 @@ If a scanner or the user wants deeper coverage, add more tools from the referenc
 before deciding — do not stop at one tool when the source is high-value or the
 first pass is ambiguous.
 
-### 4. Verify findings by hand
-Open every flagged file at the cited line and classify each hit as true risk vs.
-noise (test fixtures, license text, install docs, inherent-to-function quoting,
-language-specific false positives).
+### 4. Triage the findings yourself -- never hand the raw scanner verdict to the user
+Scanner scores are unreliable on security-adjacent artifacts: a tool whose docs
+catalogue attacks gets flagged for containing the words. Run the findings through
+triage first, then classify what survives:
+
+```bash
+skillspector scan <quarantine> --no-llm -f json -o /tmp/scan.json
+scripts/triage.py /tmp/scan.json --root <quarantine>
+```
+
+`triage.py` drops only what is provably not behaviour -- a pattern literal handed
+to a matcher, a string being echoed, a whole-line comment, a finding with no
+matched text -- and prints every survivor with its source context and, for
+markdown, the heading it lives under. Classify that residue in one read: prose
+*describing* an attack is documentation, prose *instructing* the agent is a
+finding. Escalate to the user only when the evidence genuinely conflicts, not to
+outsource the judgement.
 Read the primary executable(s), all install-time/hook code, build scripts, and the
 full SKILL.md / system prompt regardless of scanner output.
 See [references/triage.md](references/triage.md) for the false-positive and
