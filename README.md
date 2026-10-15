@@ -5,6 +5,8 @@ installable plugin marketplace.
 
 Description follows below after the installation instructions.
 
+for more of my homedir and dotfiles settings see [my dotfiles](https://github.com/seefood/dotfiles) and [my dot-claude](https://github.com/seefood/dotclaude).
+
 ## Install in ClaudeCode
 
 ```

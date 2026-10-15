@@ -1,5 +1,143 @@
+# ~/.kiro/settings/permissions.yaml (user scope)
+#
+# Translated from ~/.claude/settings.json and .claude/settings.json permissions.
+# Posture: allow-by-default with deny/ask guardrails.
+# Precedence: deny > ask > allow (restrictive rules always win).
+
 rules:
-  - capability: web_search
+  # ---------------------------------------------------------------
+  # DENY — the floor. Nothing below can override these.
+  # ---------------------------------------------------------------
+
+  # Sensitive dotfiles and credentials (home-directory secrets)
+  - capability: filesystem
+    effect: deny
+    match:
+      - "~/.ssh/**"
+      - "~/.aws/**"
+      - "~/.azure/**"
+      - "~/.config/gh/**"
+      - "~/.git-credentials"
+      - "~/.docker/config.json"
+      - "~/.kube/**"
+      - "~/.npmrc"
+      - "~/.npm/**"
+      - "~/.pypirc"
+      - "~/.gem/credentials"
+      - "~/.gnupg/**"
+      - "~/Library/Keychains/**"
+      - "~/Library/Application Support/**/metamask*/**"
+      - "~/Library/Application Support/**/electrum*/**"
+      - "~/Library/Application Support/**/exodus*/**"
+      - "~/Library/Application Support/**/phantom*/**"
+      - "~/Library/Application Support/**/solflare*/**"
+      - "~/.bashrc"
+      - "~/.zshrc"
+
+  # Project .env files and state files
+  - capability: filesystem
+    effect: deny
+    match:
+      - "**/.env"
+      - "**/.env.*"
+      - "**/*.tfstate"
+      - "**/*.tfstate.*"
+
+  # Destructive shell commands
+  - capability: shell
+    effect: deny
+    match:
+      - "rm -rf *"
+      - "rm -fr *"
+      - "sudo *"
+      - "mkfs *"
+      - "dd *"
+      - "git push --force*"
+      - "git push -f*"
+      - "git push * --force*"
+      - "git reset --hard*"
+      - "shutdown*"
+      - "reboot*"
+      - "chmod 777*"
+      - "chmod -R 777*"
+
+  # ---------------------------------------------------------------
+  # ASK — friction on irreversible/shared-state operations.
+  # ---------------------------------------------------------------
+
+  # Pushes (non-force variants) and publishing
+  - capability: shell
+    effect: ask
+    match:
+      - "git push*"
+      - "npm publish*"
+      - "docker push*"
+      - "gh pr merge*"
+      - "gh release*"
+
+  # IaC lifecycle: plan is fine, apply/destroy get a prompt
+  - capability: shell
+    effect: ask
+    match:
+      - "tofu apply*"
+      - "tofu destroy*"
+      - "terraform apply*"
+      - "terraform destroy*"
+
+  # AWS CLI mutating verbs
+  - capability: shell
+    effect: ask
+    match:
+      - "aws * create-*"
+      - "aws * delete-*"
+      - "aws * put-*"
+      - "aws * update-*"
+      - "aws * modify-*"
+      - "aws * attach-*"
+      - "aws * detach-*"
+      - "aws * terminate-*"
+      - "aws iam *"
+
+  # Data exfil guard
+  - capability: shell
+    effect: ask
+    match:
+      - "curl * -d*"
+      - "curl * --data*"
+      - "curl * -F*"
+      - "curl * -T*"
+      - "curl * -X POST*"
+      - "curl * -X PUT*"
+      - "wget * --post*"
+
+  # ---------------------------------------------------------------
+  # ALLOW — everything else, no prompts.
+  # ---------------------------------------------------------------
+
+  # All reads everywhere (secret denies above still win)
+  - capability: fs_read
+    effect: allow
+
+  # All workspace writes
+  - capability: fs_write
     effect: allow
     match:
-      - "*"
+      - "./**"
+    exclude:
+      - ".github/workflows/**"
+
+  # Shell: allow-by-default (deny/ask above are the guardrails)
+  - capability: shell
+    effect: allow
+
+  # Research tools
+  - capability: web_search
+    effect: allow
+  - capability: web_fetch
+    effect: allow
+
+  # MCP servers
+  - capability: mcp
+    effect: allow
+    match:
+      - "aws-*/*"

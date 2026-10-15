@@ -1,5 +1,6 @@
 {
   "app.launchOnStartup": false,
   "codeWhisperer.shareCodeWhispererContentWithAWS": false,
-  "telemetry.enabled": false
+  "telemetry.enabled": false,
+  "chat.enableAutoAgentUpgrade": true
 }
