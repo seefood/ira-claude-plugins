@@ -40,6 +40,15 @@
       "name": "debugging-with-the-scientific-method",
       "source": "./plugins/debugging-with-the-scientific-method",
       "version": "1.0.0"
+    },
+    {
+      "author": {
+        "name": "Ira Abramov"
+      },
+      "description": "Build with Laya, the open-weights System One decision model, run locally: question schema, measured latency, quality caveats and safety notes. Overlay for the TypeSafe skill.",
+      "name": "laya-local",
+      "source": "./plugins/laya-local",
+      "version": "1.0.0"
     }
   ]
 }

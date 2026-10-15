@@ -13,6 +13,7 @@ Description follows below after the installation instructions.
 /plugin install json-to-toon@ira-claude-plugins
 /plugin install debugging-with-the-scientific-method@ira-claude-plugins
 /plugin install settings-curator@ira-claude-plugins
+/plugin install laya-local@ira-claude-plugins
 ```
 
 ## Install with homeshick in Kiro and Cursor
@@ -70,7 +71,7 @@ and install it. Kiro can update a GitHub-installed Power from its source; see
 [Install Powers](https://kiro.dev/docs/powers/installation.md) and [Create
 Powers](https://kiro.dev/docs/powers/create.md).
 
-The Kiro Power packages the four skills. The Claude-compatible permission gate
+The Kiro Power packages the five skills. The Claude-compatible permission gate
 and other global files under `home/.kiro/` remain managed by the homeshick
 installation above, because Kiro Powers do not currently document packaging
 arbitrary global hooks or configuration.
@@ -131,6 +132,20 @@ time, forcing precision and preventing repeated dead ends.
 See [`plugins/debugging-with-the-scientific-method/skills/debugging-with-the-scientific-method/SKILL.md`](plugins/debugging-with-the-scientific-method/skills/debugging-with-the-scientific-method/SKILL.md).
 
 Method and example adapted from Noam Elfanbaum's [debugging-with-the-scientific-method](https://github.com/noamelf/debugging-with-the-scientific-method).
+
+### laya-local
+
+Use [Laya](https://laya.convaiinnovations.com/), the open-weights (Apache-2.0)
+System One decision model, locally instead of a hosted API. An overlay for the
+`typesafe:typesafe-ai` skill: keeps its design guidance (narrow questions,
+fan-out, code owns policy) and replaces the Jev-specific API details with the
+verified Laya question schema, measured latency on Apple Silicon, quality
+caveats (uncalibrated confidence, weak wide-choice and `score` questions) and
+supply-chain safety notes. It assumes a local uv project with `laya` installed;
+the paths and pinned revision inside are from the author's machine, so adapt
+them. It also assumes the TypeSafe skill is installed alongside it.
+
+See [`plugins/laya-local/skills/laya-local/SKILL.md`](plugins/laya-local/skills/laya-local/SKILL.md).
 
 ## Repository layout
 
