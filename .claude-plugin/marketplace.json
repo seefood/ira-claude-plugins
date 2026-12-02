@@ -49,6 +49,15 @@
       "name": "laya-local",
       "source": "./plugins/laya-local",
       "version": "1.0.0"
+    },
+    {
+      "author": {
+        "name": "Ira Abramov"
+      },
+      "description": "Two-stage multi-agent code review for any language: a deterministic git-based precheck scopes the diff and picks specialist reviewers, which run in parallel tiers and are triaged into a short fix-before-merge report.",
+      "name": "code-review",
+      "source": "./plugins/code-review",
+      "version": "1.0.0"
     }
   ]
 }

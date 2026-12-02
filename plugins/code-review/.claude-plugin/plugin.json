@@ -1,0 +1,8 @@
+{
+  "author": {
+    "name": "Ira Abramov"
+  },
+  "description": "Two-stage multi-agent code review for any language: a deterministic git-based precheck scopes the diff and picks reviewers, then specialist agents run in parallel tiers and the findings are triaged into a short fix-before-merge report.",
+  "name": "code-review",
+  "version": "1.0.0"
+}
