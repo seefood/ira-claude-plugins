@@ -187,3 +187,16 @@ corresponding packaging formats.
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+### code-review
+
+Language-agnostic, two-stage code review of a branch. A standard-library
+Python precheck diffs against the base, classifies files, sizes the change,
+flags mechanical issues (source without tests, manifest without lock file,
+new migrations) and selects which reviewers run. Six specialist agents
+(architecture, code quality, security, performance, test coverage,
+documentation) then run in two parallel tiers and the findings are triaged
+into a short "Fix before merge" report with follow-ups. It runs no linters
+or scanners: your CI and hooks own those.
+
+See [`plugins/code-review/skills/code-review/SKILL.md`](plugins/code-review/skills/code-review/SKILL.md).
