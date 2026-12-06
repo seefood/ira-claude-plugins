@@ -22,13 +22,15 @@ LIT = "\x00"
 
 # Each shape covers the entire source line. Search commands qualify only when
 # the sole quoted argument is the search pattern.
-_WORD = r"(?:[\w./=,:+@%~*-]|\$\{?\w+\}?|" + LIT + r")+"
+# In Markdown only the first shape (grep) may suppress: printed text there is
+# prose the agent reads, so a prompt-injection line behind `echo` must stay visible.
 MATCHER_SKELETONS = [
     # grep -E 'pattern' file: allow only known switches without arguments,
     # followed by the quoted pattern and optional plain filenames.
     re.compile(r"^\s*(?:grep|egrep|fgrep)(?:\s+-[EFGHIcilnoqsuvwx]+)*"
                r"(?:\s+(?:-e|--))?\s+" + LIT + r"(?:\s+[\w./][\w./-]*)*\s*$"),
-    re.compile(r"^\s*(?:scan|echo|printf)(?:\s+" + _WORD + r")*\s*$"),
+    # echo "text" / printf 'text': the literal must be the only argument.
+    re.compile(r"^\s*(?:echo|printf)\s+" + LIT + r"\s*$"),
     # print("...") / console.log('...')
     re.compile(r"^\s*(?:print|console\.log)\(\s*r?" + LIT + r"(?:\s*,\s*r?" + LIT + r")*\s*\)\s*$"),
     # ["name"]='pattern'
@@ -106,12 +108,21 @@ def load_issues(path):
     else:
         reports = [data]
         _check_report(data, "report")
-    out = []
+    out, verdicts = [], []
     for rep in reports:
         skill = rep.get("skill") or {}
         base = skill.get("source") or skill.get("path") or ""
+        verdicts.append((skill.get("name") or "?", rep.get("risk_assessment") or data.get("risk_assessment")))
         for i in rep["issues"]:
+            if not isinstance(i, dict):
+                raise ReportError(f"issue is not a JSON object: {str(i)[:60]!r}")
             loc = i.get("location") or {}
+            line = loc.get("start_line") if isinstance(loc, dict) else None
+            if (not isinstance(loc, dict) or not isinstance(loc.get("file", ""), str)
+                    or not isinstance(base, str) or isinstance(line, bool)
+                    or not (line is None or isinstance(line, int))
+                    or not isinstance(i.get("finding") or "", str)):
+                raise ReportError(f"malformed issue location or finding: {str(i)[:60]!r}")
             out.append(
                 {
                     "skill": skill.get("name") or "?",
@@ -127,17 +138,17 @@ def load_issues(path):
                     "snippet": (i.get("code_snippet") or "").split("\n")[0],
                 }
             )
-    return data, out
+    return verdicts, out
 
 
 def confined(root, rel):
     """root/rel resolved, or None if it is absolute or escapes root."""
-    if not rel or rel == "?" or pathlib.PurePath(rel).is_absolute() or rel.startswith("~"):
+    if not rel or rel == "?" or "\x00" in rel or pathlib.PurePath(rel).is_absolute() or rel.startswith("~"):
         return None
     base = pathlib.Path(root).resolve()
     try:
         p = (base / rel).resolve()
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError, ValueError):
         return None
     if not p.is_relative_to(base) or not p.is_file():
         return None
@@ -177,7 +188,7 @@ def literals(line):
     return "".join(skel), spans
 
 
-def matcher_literal(line, match):
+def matcher_literal(line, match, md=False):
     """True only if every occurrence of match lies inside a quoted literal handed
     to a matcher or printed, with no shell control outside the literals."""
     if not line or not match or "\n" in match or LIT in line:
@@ -186,7 +197,8 @@ def matcher_literal(line, match):
     if parsed is None:
         return False
     skel, spans = parsed
-    if CONTROL_OUTSIDE.search(skel) or not any(rx.match(skel) for rx in MATCHER_SKELETONS):
+    shapes = MATCHER_SKELETONS[:1] if md else MATCHER_SKELETONS
+    if CONTROL_OUTSIDE.search(skel) or not any(rx.match(skel) for rx in shapes):
         return False
     if any(q == '"' and SUBST_INSIDE_DQ.search(line[s:e]) for s, e, q in spans):
         return False
@@ -217,13 +229,30 @@ def context(text, path, line, span=2):
     return window, heading, fence is not None
 
 
+def finding_root(root, base):
+    """Directory a finding's file is relative to.
+
+    An explicit root is authoritative: the report's skill source is honoured
+    only as a location inside it (collection scans), otherwise the root is used.
+    Without a root, the report's own source applies, else the cwd.
+    """
+    if not root:
+        return base or "."
+    rootp = pathlib.Path(root).resolve()
+    if "\x00" in base:
+        return rootp
+    try:
+        b = (rootp / base).resolve() if base else rootp
+    except (OSError, RuntimeError):
+        return rootp
+    return b if b.is_relative_to(rootp) else rootp
+
+
 def triage(issues, root):
     kept, suppressed, no_evidence = [], [], []
     for f in issues:
-        froot = f.get("base") or root
-        if root and f.get("base") and not pathlib.Path(f["base"]).resolve().is_relative_to(pathlib.Path(root).resolve()):
-            froot = None
-        path, text = read_lines(froot, f["file"]) if froot else (None, None)
+        froot = finding_root(root, f.get("base") or "")
+        path, text = read_lines(froot, f["file"])
         line = f["line"]
         f["context"], f["heading"], f["in_fence"] = [], None, False
         if path is None or not line or not (0 < line <= len(text)):
@@ -236,7 +265,7 @@ def triage(issues, root):
             # may start above it, which mis-scores otherwise identical lines.
             f["snippet"] = text[line - 1]
             f["context"], f["heading"], f["in_fence"] = context(text, path, line)
-            if matcher_literal(f["snippet"], f["match"]):
+            if matcher_literal(f["snippet"], f["match"], md=path.suffix == ".md"):
                 f["reason"] = "match sits wholly inside a quoted literal handed to a matcher or printed"
                 suppressed.append(f)
                 continue
@@ -252,7 +281,7 @@ def correlate(kept):
     """Files where several independent axes co-occur are the real signal."""
     per_file = {}
     for f in kept:
-        axes = per_file.setdefault((f.get("skill"), f["file"]), set())
+        axes = per_file.setdefault((f.get("base"), f.get("skill"), f["file"]), set())
         for axis, rx in CORRELATION_AXES.items():
             if rx.search(f["category"]) or rx.search(f["pattern"]):
                 axes.add(axis)
@@ -266,17 +295,17 @@ def _src(f):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("report")
-    ap.add_argument("--root", default=None, help="artifact root the paths are relative to (default: the report's skill source, else .)")
+    ap.add_argument("--root", default=None, help="artifact root the paths are relative to; authoritative when given (default: each report's skill source, else .)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
     try:
-        data, issues = load_issues(args.report)
+        verdicts, issues = load_issues(args.report)
     except ReportError as e:
         print(f"triage.py: WARNING: {e}", file=sys.stderr)
         print("triage.py: this is not a clean scan. Re-run the scanner, or open every flagged file by hand.", file=sys.stderr)
         return 2
-    kept, suppressed, no_evidence = triage(issues, args.root or ".")
+    kept, suppressed, no_evidence = triage(issues, args.root)
     correlated = correlate(kept)
 
     if args.json:
@@ -285,15 +314,16 @@ def main(argv=None):
                 "kept": kept,
                 "suppressed": suppressed,
                 "no_evidence": no_evidence,
-                "correlated": [{"skill": s, "file": fn, "axes": sorted(v)} for (s, fn), v in correlated.items()],
+                "correlated": [{"skill": s, "file": fn, "axes": sorted(v)} for (_, s, fn), v in correlated.items()],
             },
             sys.stdout,
             indent=2,
         )
         return 0
 
-    ra = data.get("risk_assessment") or {}
-    print(f"scanner verdict : {ra.get('recommendation')} (score {ra.get('score')}, {ra.get('severity')})")
+    for name, ra in verdicts:
+        ra = ra or {}
+        print(f"scanner verdict : {name}: {ra.get('recommendation')} (score {ra.get('score')}, {ra.get('severity')})")
     print(f"findings        : {len(issues)}  ->  {len(suppressed)} suppressed, "
           f"{len(no_evidence)} no-evidence, {len(kept)} to classify")
 
@@ -312,7 +342,7 @@ def main(argv=None):
 
     if correlated:
         print("\n--- CORRELATED: multiple independent axes in one file ---")
-        for (skill, fn), axes in correlated.items():
+        for (_, skill, fn), axes in correlated.items():
             print(f"  {skill} :: {fn}: {' + '.join(sorted(axes))}   <-- read this one first")
 
     if kept:

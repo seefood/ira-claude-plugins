@@ -125,6 +125,13 @@ Markdown heading. Classify each remaining finding by reading what the artifact
 describes and what it instructs the agent to do. Escalate to the user when the
 evidence genuinely conflicts.
 
+The report also has a "no evidence" section (the scanner gave no matched text;
+review those by hand), a CORRELATED section (files where credential access,
+egress and obfuscation findings co-occur; read those first) and one verdict
+line per skill for `--recursive` scans. `--json` emits the same buckets
+machine-readably. In Markdown, only `grep` pattern lines are suppressed: printed
+text there is prose the agent reads.
+
 Skim the suppressed lines too: the report prints each one, and any that does
 more than hold a pattern goes back on the classify list.
 
