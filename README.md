@@ -85,7 +85,7 @@ arbitrary global hooks or configuration.
 Vet a third-party agent artifact (Claude Code skill, plugin, MCP server) or a
 local "enhancement" from a remote or external source before installing it
 locally. Fetches the source read-only into quarantine, runs static and
-type-appropriate scanners in isolation, verifies findings by hand, and reports
+type-appropriate scanners in isolation, triages findings with a deterministic filter plus manual classification, and reports
 a verdict with the side effects to consent to.
 
 See [`plugins/test-before-install/skills/test-before-install/SKILL.md`](plugins/test-before-install/skills/test-before-install/SKILL.md).
