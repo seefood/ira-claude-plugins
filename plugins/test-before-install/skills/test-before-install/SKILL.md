@@ -104,7 +104,7 @@ first pass is ambiguous.
 ### 4. Triage the findings yourself -- never hand the raw scanner verdict to the user
 Scanner scores are unreliable on security-adjacent artifacts: a tool whose docs
 catalogue attacks gets flagged for containing the words. Run the findings through
-triage first, then classify what survives:
+triage first with Python 3.9 or later, then classify what survives:
 
 ```bash
 scan="$(mktemp -d)/scan.json"
@@ -115,16 +115,15 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/triage.py" "$scan" --root <quarantine>
 `${CLAUDE_SKILL_DIR}` is the directory holding this SKILL.md; substitute its
 absolute path if your agent does not expand it.
 
-`triage.py` suppresses only what is provably not behaviour: a finding whose
-matched text lies wholly inside a quoted literal handed to a matcher (`grep`,
-`rg`, a `*_PATTERNS` table) or printed (`echo`, `print`), on a line with no shell
-control (`;`, `&&`, `||`, `|`, `$(`, redirects) outside the literal, and a match
-inside a whole-line comment. Paths that are absolute or resolve outside
-`--root` are never read or suppressed. It prints every survivor with its source
-context and, for markdown, the heading it lives under. Classify that residue in
-one read: prose *describing* an attack is documentation, prose *instructing* the
-agent is a finding. Escalate to the user only when the evidence genuinely
-conflicts, not to outsource the judgement.
+`triage.py` uses source-line heuristics to identify quoted search patterns,
+pattern-table entries, and printed text. For `grep`, the quoted argument must
+be the pattern and any switches must come from a small allowlist. Findings on
+comment-shaped lines stay visible because those lines may be part of a heredoc
+or multiline string. Paths that are absolute or resolve outside `--root` are
+never read or suppressed. The report shows source context and the nearest
+Markdown heading. Classify each remaining finding by reading what the artifact
+describes and what it instructs the agent to do. Escalate to the user when the
+evidence genuinely conflicts.
 
 Skim the suppressed lines too: the report prints each one, and any that does
 more than hold a pattern goes back on the classify list.

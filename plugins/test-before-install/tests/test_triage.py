@@ -97,6 +97,27 @@ class BypassLines(Fixture):
         for text, _ in lines:
             self.assertEqual(got[text], "kept", text)
 
+    def test_search_option_and_file_literals_survive(self):
+        lines = [
+            ("rg --pre 'sh fixture.sh' 'needle' .", "sh fixture.sh"),
+            ("rg --pre='printf sample|cat' needle .", "printf sample|cat"),
+            ("grep -f 'patterns.txt' file", "patterns.txt"),
+            ("grep --include='*.sh' needle .", "*.sh"),
+            ("grep 'needle' -f'patterns.txt' file", "patterns.txt"),
+            ("grep 'needle' 'data.txt'", "data.txt"),
+        ]
+        got = self.classify(lines)
+        for text, _ in lines:
+            self.assertEqual(got[text], "kept", text)
+
+    def test_comment_shaped_lines_survive(self):
+        self.put("input.sh", "cat <<EOF\n# sample $VALUE\nEOF\n")
+        self.put("input.py", 'text = """\n# sample text\n"""\n')
+        issues = [issue("input.sh", 2, "$VALUE"), issue("input.py", 2, "sample text")]
+        code, out, _ = self.run_main({"issues": issues, "risk_assessment": VERDICT}, "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual([f["file"] for f in json.loads(out)["kept"]], ["input.sh", "input.py"])
+
     def test_pattern_literals_are_suppressed(self):
         lines = [
             ("grep -E 'curl.*\\| *bash' install.sh", "curl.*\\| *bash"),

@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Post-process scanner findings into an agent-triageable report.
 
-Suppresses only what is provably noise (a quoted pattern literal handed to a
-matcher or printed as text, or a whole-line comment), then assembles the
-evidence every surviving finding needs so the agent reading this can classify
-the whole set in one pass -- no per-finding file spelunking, no LLM API call,
-no human.
+Recognizes narrow source-line shapes for quoted search patterns, pattern tables,
+and printed text. Assembles each remaining finding with source context so the
+agent can classify the set in one pass.
 
     triage.py <skillspector.json> [--root DIR] [--json]
 
@@ -22,13 +20,15 @@ import sys
 # quoted literal cut out). NUL cannot occur in the source text we compare.
 LIT = "\x00"
 
-# Skeleton shapes in which a quoted literal is data, not behaviour: an argument
-# to a matcher, text printed to the user, or an entry in a pattern table. Every
-# shape is anchored at both ends, so nothing can follow the literal.
+# Each shape covers the entire source line. Search commands qualify only when
+# the sole quoted argument is the search pattern.
 _WORD = r"(?:[\w./=,:+@%~*-]|\$\{?\w+\}?|" + LIT + r")+"
 MATCHER_SKELETONS = [
-    # grep -E 'curl.*\| *bash' file   /   echo "run: curl x | bash"
-    re.compile(r"^\s*(?:grep|egrep|fgrep|rg|ag|scan|echo|printf)(?:\s+" + _WORD + r")*\s*$"),
+    # grep -E 'pattern' file: allow only known switches without arguments,
+    # followed by the quoted pattern and optional plain filenames.
+    re.compile(r"^\s*(?:grep|egrep|fgrep)(?:\s+-[EFGHIcilnoqsuvwx]+)*"
+               r"(?:\s+(?:-e|--))?\s+" + LIT + r"(?:\s+[\w./][\w./-]*)*\s*$"),
+    re.compile(r"^\s*(?:scan|echo|printf)(?:\s+" + _WORD + r")*\s*$"),
     # print("...") / console.log('...')
     re.compile(r"^\s*(?:print|console\.log)\(\s*r?" + LIT + r"(?:\s*,\s*r?" + LIT + r")*\s*\)\s*$"),
     # ["name"]='pattern'
@@ -45,10 +45,6 @@ MATCHER_SKELETONS = [
 CONTROL_OUTSIDE = re.compile(r"[;&|<>`]|\$\(|\\\s*$")
 # Inside double quotes, the shell still runs command substitutions.
 SUBST_INSIDE_DQ = re.compile(r"\$\(|`")
-
-# A match inside a comment is documentation that happens to live in a code file.
-# Only whole-line comments qualify: a trailing comment can follow real code.
-COMMENT_LINE = re.compile(r"^\s*(#|//|--)\s")
 
 # Categories that only matter in combination. A credential path alone is a
 # mention; a credential path plus egress plus encoding is an exfiltration path.
@@ -242,10 +238,6 @@ def triage(issues, root):
             f["context"], f["heading"], f["in_fence"] = context(text, path, line)
             if matcher_literal(f["snippet"], f["match"]):
                 f["reason"] = "match sits wholly inside a quoted literal handed to a matcher or printed"
-                suppressed.append(f)
-                continue
-            if COMMENT_LINE.match(f["snippet"]) and path.suffix != ".md":
-                f["reason"] = "match is inside a whole-line comment"
                 suppressed.append(f)
                 continue
         if not f["match"].strip():
