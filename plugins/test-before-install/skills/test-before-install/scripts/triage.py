@@ -118,6 +118,8 @@ def load_issues(path):
     out, verdicts = [], []
     for rep in reports:
         skill = rep.get("skill") or {}
+        if not isinstance(skill, dict) or not isinstance(skill.get("name") or "", str):
+            raise ReportError("malformed 'skill' entry")
         base = skill.get("source") or skill.get("path") or ""
         verdicts.append((skill.get("name") or "?", rep.get("risk_assessment") or data.get("risk_assessment")))
         for i in rep["issues"]:
@@ -128,7 +130,8 @@ def load_issues(path):
             if (not isinstance(loc, dict) or not isinstance(loc.get("file", ""), str)
                     or not isinstance(base, str) or isinstance(line, bool)
                     or not (line is None or isinstance(line, int))
-                    or not isinstance(i.get("finding") or "", str)):
+                    or any(not isinstance(i.get(k) or "", str)
+                           for k in ("finding", "category", "pattern", "severity", "code_snippet"))):
                 raise ReportError(f"malformed issue location or finding: {str(i)[:60]!r}")
             out.append(
                 {
@@ -215,23 +218,33 @@ def matcher_literal(line, match, code=False):
     return all(any(s <= st and st + len(match) <= e for s, e, _ in spans) for st in starts)
 
 
-def context(text, path, line, span=2):
-    """Return (lines, nearest_heading, in_fence) for a finding's location."""
+def md_states(text):
+    """states[k] = (nearest_heading, open_fence) before line k, in one pass."""
+    states, heading, fence = [], None, None
+    for s in text:
+        states.append((heading, fence))
+        m = FENCE.match(s)
+        if m:
+            if fence is None:
+                fence = m.group(1)
+            elif m.group(1) == fence:
+                fence = None
+        elif fence is None and HEADING.match(s):
+            heading = s.strip().lstrip("#").strip()
+    return states
+
+
+def context(text, states, line, span=2):
+    """Return (lines, nearest_heading, in_fence) for a finding's location.
+
+    states is md_states(text) for Markdown, else None.
+    """
     lo, hi = max(0, line - 1 - span), min(len(text), line + span)
     window = [(n + 1, text[n]) for n in range(lo, hi)]
     heading, fence = None, None
-    if path.suffix == ".md":
-        for n in range(0, min(line - 1, len(text))):
-            s = text[n]
-            m = FENCE.match(s)
-            if m:
-                if fence is None:
-                    fence = m.group(1)
-                elif m.group(1) == fence:
-                    fence = None
-            elif fence is None and HEADING.match(s):
-                heading = s.strip().lstrip("#").strip()
-        if line - 1 < len(text) and fence is None and FENCE.match(text[line - 1]):
+    if states is not None and line - 1 < len(text):
+        heading, fence = states[line - 1]
+        if fence is None and FENCE.match(text[line - 1]):
             fence = FENCE.match(text[line - 1]).group(1)
     return window, heading, fence is not None
 
@@ -252,14 +265,19 @@ def finding_root(root, base):
         b = (rootp / base).resolve() if base else rootp
     except (OSError, RuntimeError):
         return rootp
-    return b if b.is_relative_to(rootp) else rootp
+    return b if b.is_dir() and b.is_relative_to(rootp) else rootp
 
 
 def triage(issues, root):
     kept, suppressed, no_evidence = [], [], []
+    cache = {}  # (froot, file) -> (path, lines, md states); many findings share a file
     for f in issues:
         froot = finding_root(root, f.get("base") or "")
-        path, text = read_lines(froot, f["file"])
+        key = (str(froot), f["file"])
+        if key not in cache:
+            p, lines = read_lines(froot, f["file"])
+            cache[key] = (p, lines, md_states(lines) if p is not None and p.suffix == ".md" else None)
+        path, text, states = cache[key]
         line = f["line"]
         f["context"], f["heading"], f["in_fence"] = [], None, False
         if path is None or not line or not (0 < line <= len(text)):
@@ -271,7 +289,7 @@ def triage(issues, root):
             # Judge the line the finding is actually on. The scanner's snippet
             # may start above it, which mis-scores otherwise identical lines.
             f["snippet"] = text[line - 1]
-            f["context"], f["heading"], f["in_fence"] = context(text, path, line)
+            f["context"], f["heading"], f["in_fence"] = context(text, states, line)
             if matcher_literal(f["snippet"], f["match"], code=path.suffix in CODE_SUFFIXES):
                 f["reason"] = "match sits wholly inside a quoted literal handed to a matcher or printed"
                 suppressed.append(f)
