@@ -22,8 +22,12 @@ LIT = "\x00"
 
 # Each shape covers the entire source line. Search commands qualify only when
 # the sole quoted argument is the search pattern.
-# In Markdown only the first shape (grep) may suppress: printed text there is
-# prose the agent reads, so a prompt-injection line behind `echo` must stay visible.
+# Outside CODE_SUFFIXES only the first shape (grep) may suppress: printed text in
+# Markdown, .txt, README and the like is prose the agent reads, so a
+# prompt-injection line behind `echo` must stay visible.
+_TABLE_NAME = r"^\s*(?:declare\s+-A\s+)?[A-Z_]{p}(?:PATTERNS?|RULES?|REGEX(?:ES)?)"
+# Suffixes where printed text and tables are code, not prose the agent reads.
+CODE_SUFFIXES = {".sh", ".bash", ".zsh", ".py", ".js", ".ts", ".rb", ".pl"}
 MATCHER_SKELETONS = [
     # grep -E 'pattern' file: allow only known switches without arguments,
     # followed by the quoted pattern and optional plain filenames.
@@ -36,9 +40,12 @@ MATCHER_SKELETONS = [
     # ["name"]='pattern'
     re.compile(r"^\s*\[\s*" + LIT + r"\s*\]\s*=\s*" + LIT + r"\s*$"),
     # FOO_PATTERNS = r"..." / declare -A RULES=( "..." "..." ) / REGEXES = ["...", "..."]
+    # shortcut: the variable name is the only evidence the value is data, so a
+    # later `eval "$X_RULE"` is not caught; such lines still print in the
+    # suppressed list. Bare form takes one literal: `NAME='a' 'b'` is a command.
+    re.compile(_TABLE_NAME.format(p="+") + r"\s*[:=]\s*r?" + LIT + r"\s*,?\s*$"),
     re.compile(
-        r"^\s*(?:declare\s+-A\s+)?[A-Z_]*(?:PATTERNS?|RULES?|REGEX(?:ES)?)\s*[:=]\s*"
-        r"[(\[]?\s*r?" + LIT + r"(?:\s*,?\s*r?" + LIT + r")*\s*,?\s*[)\]]?\s*,?\s*$"
+        _TABLE_NAME.format(p="*") + r"\s*[:=]\s*[(\[]\s*r?" + LIT + r"(?:(?:\s*,\s*|\s+)r?" + LIT + r")*\s*,?\s*[)\]]\s*,?\s*$"
     ),
 ]
 
@@ -188,7 +195,7 @@ def literals(line):
     return "".join(skel), spans
 
 
-def matcher_literal(line, match, md=False):
+def matcher_literal(line, match, code=False):
     """True only if every occurrence of match lies inside a quoted literal handed
     to a matcher or printed, with no shell control outside the literals."""
     if not line or not match or "\n" in match or LIT in line:
@@ -197,7 +204,7 @@ def matcher_literal(line, match, md=False):
     if parsed is None:
         return False
     skel, spans = parsed
-    shapes = MATCHER_SKELETONS[:1] if md else MATCHER_SKELETONS
+    shapes = MATCHER_SKELETONS if code else MATCHER_SKELETONS[:1]
     if CONTROL_OUTSIDE.search(skel) or not any(rx.match(skel) for rx in shapes):
         return False
     if any(q == '"' and SUBST_INSIDE_DQ.search(line[s:e]) for s, e, q in spans):
@@ -265,7 +272,7 @@ def triage(issues, root):
             # may start above it, which mis-scores otherwise identical lines.
             f["snippet"] = text[line - 1]
             f["context"], f["heading"], f["in_fence"] = context(text, path, line)
-            if matcher_literal(f["snippet"], f["match"], md=path.suffix == ".md"):
+            if matcher_literal(f["snippet"], f["match"], code=path.suffix in CODE_SUFFIXES):
                 f["reason"] = "match sits wholly inside a quoted literal handed to a matcher or printed"
                 suppressed.append(f)
                 continue
@@ -314,7 +321,8 @@ def main(argv=None):
                 "kept": kept,
                 "suppressed": suppressed,
                 "no_evidence": no_evidence,
-                "correlated": [{"skill": s, "file": fn, "axes": sorted(v)} for (_, s, fn), v in correlated.items()],
+                "verdicts": [{"skill": n, "risk_assessment": ra} for n, ra in verdicts],
+                "correlated": [{"skill": s, "base": b, "file": fn, "axes": sorted(v)} for (b, s, fn), v in correlated.items()],
             },
             sys.stdout,
             indent=2,

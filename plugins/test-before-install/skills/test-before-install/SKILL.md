@@ -4,7 +4,7 @@ description: >-
   Vet a third-party software package, agent artifact (Claude Code skill, plugin,
   MCP server), programming project, or curl-pipe-to-bash install command BEFORE
   running it locally. Fetches the source read-only into quarantine, runs static +
-  type-appropriate scanners in isolation, verifies findings by hand, and reports a
+  type-appropriate scanners in isolation, triages findings (deterministic filter plus manual classification), and reports a
   verdict with the side effects to consent to. Use whenever asked to install / add /
   try / vet a skill, plugin, package, or project from a git URL, marketplace,
   ".skill"/zip/tarball, gist, or raw URL (e.g. "/plugin marketplace add ...",
@@ -101,7 +101,7 @@ If a scanner or the user wants deeper coverage, add more tools from the referenc
 before deciding — do not stop at one tool when the source is high-value or the
 first pass is ambiguous.
 
-### 4. Triage the findings yourself -- never hand the raw scanner verdict to the user
+### 4. Classify the findings yourself -- never hand the raw scanner verdict to the user
 Scanner scores are unreliable on security-adjacent artifacts: a tool whose docs
 catalogue attacks gets flagged for containing the words. Run the findings through
 triage first with Python 3.9 or later, then classify what survives:
@@ -129,13 +129,13 @@ The report also has a "no evidence" section (the scanner gave no matched text;
 review those by hand), a CORRELATED section (files where credential access,
 egress and obfuscation findings co-occur; read those first) and one verdict
 line per skill for `--recursive` scans. `--json` emits the same buckets
-machine-readably. In Markdown, only `grep` pattern lines are suppressed: printed
+machine-readably, plus the scanner verdicts. In Markdown, only `grep` pattern lines are suppressed: printed
 text there is prose the agent reads.
 
 Skim the suppressed lines too: the report prints each one, and any that does
 more than hold a pattern goes back on the classify list.
 
-If `triage.py` exits non-zero, the report is empty, errored, or has no verdict.
+If `triage.py` exits non-zero, the report has no `issues` list or no verdict, or the scanner errored.
 That is not a clean scan: fix and re-run the scanner, or open every flagged file
 at the cited line by hand.
 Read the primary executable(s), all install-time/hook code, build scripts, and the

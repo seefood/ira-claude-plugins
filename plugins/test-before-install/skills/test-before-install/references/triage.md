@@ -1,5 +1,9 @@
 # Triaging findings: true risk vs. noise
 
+`scripts/triage.py` (SKILL.md step 4) already drops findings whose match sits
+wholly inside a quoted search pattern or printed text in a code file. Classify
+what it leaves with the catalogs below; skim what it suppressed.
+
 Scanners and `quarantine.sh` flag patterns, not intent. A HIGH verdict is a lead
 to investigate, not a verdict to relay. Open every flagged file at the cited line
 and classify it. Never pass a raw scanner score to the user as the answer.
